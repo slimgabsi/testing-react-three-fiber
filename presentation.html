@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Testing React Three Fiber the Right Way</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --color-primary: #FF6B6B;
+            --color-primary-light: #FF8E53;
+            --color-background: #0D0D0D;
+            --color-surface: #1A1A2E;
+            --color-surface-light: #252542;
+            --color-danger: #FF4757;
+            --color-success: #2ED573;
+            --color-warning: #FFA502;
+            --color-text: #EAEAEA;
+            --color-text-muted: #B8B8D0;
+            --color-code-bg: #0F0F1A;
+            --color-code-border: #2A2A4A;
+            --gradient-primary: linear-gradient(135deg, #FF6B6B, #FF8E53);
+            --gradient-hero: linear-gradient(135deg, #FF6B6B 0%, #FF8E53 50%, #FECA57 100%);
+            --gradient-danger: linear-gradient(135deg, #FF4757, #FF6B81);
+            --gradient-success: linear-gradient(135deg, #2ED573, #7BED9F);
+            --gradient-warning: linear-gradient(135deg, #FFA502, #FECA57);
+            --font-heading: 'Space Grotesk', sans-serif;
+            --font-body: 'Inter', sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            background: var(--color-background);
+            color: var(--color-text);
+            font-family: var(--font-body);
+            overflow: hidden;
+        }
+
+        .slide-deck {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        @media (min-width: 769px) {
+            .slide-deck {
+                max-width: calc(100vh * 16 / 9);
+                max-height: calc(100vw * 9 / 16);
+                margin: auto;
+                position: absolute;
+                inset: 0;
+            }
+        }
+
+        .slide {
+            position: absolute;
+            width: 100%; height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 60px;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.5s ease;
+            background: var(--color-background);
+            overflow: hidden;
+        }
+
+        .slide.active { opacity: 1; visibility: visible; }
+
+        .slide-content {
+            width: 100%;
+            max-width: 100%;
+            max-height: 100%;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 24px;
+        }
+
+        h1, h2, h3 { font-family: var(--font-heading); font-weight: 700; }
+
+        .slide-title {
+            font-size: clamp(32px, 5.5vw, 72px);
+            background: var(--gradient-hero);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            line-height: 1.1;
+        }
+
+        .slide-subtitle {
+            font-size: clamp(16px, 2.2vw, 28px);
+            color: var(--color-text-muted);
+            font-weight: 400;
+            margin-top: 8px;
+        }
+
+        h2 {
+            font-size: clamp(24px, 3.8vw, 48px);
+            color: var(--color-text);
+            line-height: 1.15;
+        }
+
+        h2 .gradient { background: var(--gradient-primary); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+        h2 .danger { background: var(--gradient-danger); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+        h2 .success { background: var(--gradient-success); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+        h2 .warning { background: var(--gradient-warning); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+
+        h3 {
+            font-size: clamp(14px, 1.6vw, 20px);
+            color: var(--color-primary);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            font-weight: 600;
+        }
+
+        p {
+            font-size: clamp(14px, 1.5vw, 20px);
+            color: var(--color-text-muted);
+            line-height: 1.6;
+        }
+
+        p.large {
+            font-size: clamp(16px, 1.8vw, 24px);
+            max-width: 800px;
+        }
+
+        /* Layouts */
+        .split {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 48px;
+            align-items: start;
+            width: 100%;
+            text-align: left;
+        }
+
+        .grid-3 {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+            width: 100%;
+        }
+
+        .grid-2 {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+            width: 100%;
+        }
+
+        .grid-3x2 {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(2, auto);
+            gap: 20px;
+            width: 100%;
+        }
+
+        /* Cards */
+        .card {
+            background: var(--color-surface);
+            border: 1px solid var(--color-code-border);
+            border-radius: 12px;
+            padding: 24px;
+            text-align: left;
+        }
+
+        .card-title {
+            font-family: var(--font-heading);
+            font-size: clamp(13px, 1.3vw, 18px);
+            font-weight: 600;
+            color: var(--color-text);
+            margin-bottom: 8px;
+        }
+
+        .card-icon {
+            font-size: 28px;
+            margin-bottom: 12px;
+            display: block;
+        }
+
+        .card-body {
+            font-size: clamp(12px, 1.1vw, 15px);
+            color: var(--color-text-muted);
+            line-height: 1.5;
+        }
+
+        .card.danger { border-color: rgba(255, 71, 87, 0.3); }
+        .card.success { border-color: rgba(46, 213, 115, 0.3); }
+        .card.warning { border-color: rgba(255, 165, 2, 0.3); }
+        .card.highlight { border-color: rgba(255, 107, 107, 0.4); background: var(--color-surface-light); }
+
+        /* Code Blocks */
+        .code-block {
+            background: var(--color-code-bg);
+            border: 1px solid var(--color-code-border);
+            border-radius: 8px;
+            padding: 16px 20px;
+            font-family: var(--font-mono);
+            font-size: clamp(10px, 0.95vw, 14px);
+            line-height: 1.6;
+            text-align: left;
+            overflow: hidden;
+            width: 100%;
+        }
+
+        .code-block.compact {
+            padding: 12px 16px;
+            font-size: clamp(9px, 0.85vw, 12.5px);
+        }
+
+        .ck { color: #C792EA; }
+        .cs { color: #C3E88D; }
+        .cn { color: #F78C6C; }
+        .cm { color: #82AAFF; }
+        .cc { color: #546E7A; font-style: italic; }
+        .cv { color: #EEFFFF; }
+        .ct { color: #FFCB6B; }
+
+        /* Pain Points */
+        .pain-list {
+            list-style: none;
+            text-align: left;
+        }
+
+        .pain-list li {
+            font-size: clamp(12px, 1.2vw, 16px);
+            color: var(--color-text-muted);
+            padding: 8px 0;
+            padding-left: 28px;
+            position: relative;
+            line-height: 1.5;
+        }
+
+        .pain-list li::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 14px;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+        }
+
+        .pain-list.danger li::before { background: var(--color-danger); }
+        .pain-list.success li::before { background: var(--color-success); }
+        .pain-list.warning li::before { background: var(--color-warning); }
+
+        /* Comparison */
+        .compare-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            width: 100%;
+        }
+
+        .compare-label {
+            font-family: var(--font-heading);
+            font-size: clamp(11px, 1vw, 14px);
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 8px;
+        }
+
+        .compare-label.bad { color: var(--color-danger); }
+        .compare-label.good { color: var(--color-success); }
+        .compare-label.meh { color: var(--color-warning); }
+
+        /* Diagram */
+        .diagram {
+            background: var(--color-surface);
+            border: 1px solid var(--color-code-border);
+            border-radius: 12px;
+            padding: 32px;
+            width: 100%;
+            max-width: 800px;
+            font-family: var(--font-mono);
+            font-size: clamp(11px, 1.1vw, 15px);
+            line-height: 2;
+            text-align: center;
+        }
+
+        .diagram .dim { color: #546E7A; }
+        .diagram .lit { color: var(--color-text); }
+        .diagram .accent { color: var(--color-primary); font-weight: 600; }
+        .diagram .warn { color: var(--color-danger); font-weight: 600; }
+        .diagram .ok { color: var(--color-success); font-weight: 600; }
+
+        /* Emoji flow */
+        .emoji-flow {
+            font-size: clamp(24px, 3vw, 40px);
+            letter-spacing: 8px;
+        }
+
+        /* CTA */
+        .cta-command {
+            background: var(--color-surface);
+            border: 1px solid var(--color-code-border);
+            border-radius: 8px;
+            padding: 16px 32px;
+            font-family: var(--font-mono);
+            font-size: clamp(14px, 1.5vw, 22px);
+            color: var(--color-success);
+        }
+
+        .cta-points {
+            list-style: none;
+            text-align: left;
+            max-width: 750px;
+        }
+
+        .cta-points li {
+            font-size: clamp(13px, 1.3vw, 18px);
+            color: var(--color-text-muted);
+            padding: 6px 0;
+            padding-left: 24px;
+            position: relative;
+        }
+
+        .cta-points li::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 13px;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--color-success);
+        }
+
+        .cta-tagline {
+            font-family: var(--font-heading);
+            font-size: clamp(16px, 2vw, 26px);
+            font-weight: 600;
+            color: var(--color-text);
+            margin-top: 8px;
+        }
+
+        .section-tag {
+            font-family: var(--font-mono);
+            font-size: clamp(10px, 0.9vw, 13px);
+            color: var(--color-primary);
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            opacity: 0.8;
+        }
+
+        /* Animations */
+        .animate-fade-up { opacity: 0; animation: fadeUp 0.6s ease-out forwards; }
+        @keyframes fadeUp {
+            from { opacity: 0; transform: translateY(30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .animate-scale { opacity: 0; animation: scaleIn 0.5s ease-out forwards; }
+        @keyframes scaleIn {
+            from { opacity: 0; transform: scale(0.92); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        .animate-stagger > * { opacity: 0; animation: fadeUp 0.5s ease-out forwards; }
+        .animate-stagger > *:nth-child(1) { animation-delay: 0.1s; }
+        .animate-stagger > *:nth-child(2) { animation-delay: 0.2s; }
+        .animate-stagger > *:nth-child(3) { animation-delay: 0.3s; }
+        .animate-stagger > *:nth-child(4) { animation-delay: 0.4s; }
+        .animate-stagger > *:nth-child(5) { animation-delay: 0.5s; }
+        .animate-stagger > *:nth-child(6) { animation-delay: 0.6s; }
+
+        .animate-pulse { animation: pulse 2s ease-in-out infinite; }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        .slide:not(.active) * { animation: none !important; }
+
+        /* Progress & Navigation */
+        .progress-bar {
+            position: fixed;
+            top: 0; left: 0;
+            height: 3px;
+            background: var(--gradient-primary);
+            transition: width 0.3s;
+            z-index: 1000;
+        }
+
+        .nav-controls {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            z-index: 1000;
+        }
+
+        .nav-btn {
+            background: rgba(255,255,255,0.08);
+            border: 1px solid rgba(255,255,255,0.1);
+            color: #fff;
+            width: 40px; height: 40px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 18px;
+            transition: background 0.2s;
+        }
+
+        .nav-btn:hover { background: rgba(255,255,255,0.15); }
+
+        .slide-counter {
+            color: var(--color-text-muted);
+            font-family: var(--font-mono);
+            font-size: 13px;
+        }
+
+        @media (max-width: 768px) {
+            .slide { padding: 32px 24px; }
+            .split { grid-template-columns: 1fr; gap: 24px; }
+            .grid-3, .grid-3x2 { grid-template-columns: 1fr; }
+            .grid-2 { grid-template-columns: 1fr; }
+            .compare-row { grid-template-columns: 1fr; }
+            .nav-controls { bottom: 16px; gap: 12px; }
+            .nav-btn { width: 32px; height: 32px; font-size: 14px; }
+        }
+
+        @media (max-width: 480px) {
+            .slide { padding: 24px 16px; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="progress-bar" id="progressBar"></div>
+
+<div class="slide-deck">
+
+    <!-- ============================================================ -->
+    <!-- SLIDE 1: Title -->
+    <!-- ============================================================ -->
+    <div class="slide active">
+        <div class="slide-content animate-fade-up">
+            <div class="emoji-flow">&#x269b;&#xfe0f; &#x1f53a; &#x1f9ea;</div>
+            <h1 class="slide-title" style="margin-top: 16px;">Testing React Three Fiber<br>the Right Way</h1>
+            <p class="slide-subtitle">You built an amazing WebGL experience.<br>Now how do you test it?</p>
+        </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- SLIDE 2: The Problem — Two Roots -->
+    <!-- ============================================================ -->
+    <div class="slide">
+        <div class="slide-content">
+            <span class="section-tag">The Problem</span>
+            <h2>THREE Elements <span class="danger">Aren't in the DOM</span></h2>
+            <p class="large" style="margin-top: 8px;">You reach for <code>react-dom</code> to test your scene. You can see the container and the <code>&lt;canvas&gt;</code> &mdash; but where's the scene tree?</p>
+
+            <div class="diagram animate-scale" style="margin-top: 16px;">
+                <span class="dim">react-dom root</span><br>
+                <span class="lit">&lt;App&gt;</span> &rarr; <span class="lit">&lt;div&gt;</span> &rarr; <span class="lit">&lt;Canvas&gt;</span> &rarr; <span class="accent">&lt;canvas /&gt;</span><br>
+                <br>
+                <span class="dim" style="font-size: 0.85em;">&darr; R3F creates a <span class="warn">separate reconciler</span> &darr;</span><br>
+                <br>
+                <span class="warn">fiber root (hidden from DOM)</span><br>
+                <span class="ok">&lt;Scene&gt;</span> &rarr; <span class="ok">&lt;mesh&gt;</span> &rarr; <span class="ok">&lt;material&gt;</span> &rarr; <span class="ok">&lt;geometry&gt;</span><br>
+                <br>
+                <span class="warn" style="font-size: 0.85em;">&#x26a0; react-testing-library can't see any of this</span>
+            </div>
+
+            <p style="margin-top: 12px;"><code>@react-three/fiber</code> renders to a <strong>different React root</strong> with its own reconciler.<br>The scene graph lives in Three.js &mdash; not the DOM.</p>
+        </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- SLIDE 3: What Happens When You Try Anyway -->
+    <!-- ============================================================ -->
+    <div class="slide">
+        <div class="slide-content">
+            <h2>So You <span class="danger">Mock Everything</span></h2>
+            <div class="split animate-stagger" style="margin-top: 12px;">
+                <div>
+                    <h3 style="margin-bottom: 12px;">~70 lines before any test</h3>
+                    <div class="code-block compact">
+                        <span class="cc">// Replace Canvas with a div</span><br>
+                        <span class="cm">vi</span>.<span class="cm">mock</span>(<span class="cs">'@react-three/fiber'</span>, () =&gt; ({<br>
+                        &nbsp;&nbsp;<span class="cv">Canvas</span>: ({ <span class="cv">children</span> }) =&gt;<br>
+                        &nbsp;&nbsp;&nbsp;&nbsp;&lt;<span class="ck">div</span> <span class="cv">data-testid</span>=<span class="cs">"canvas"</span>&gt;{children}&lt;/<span class="ck">div</span>&gt;,<br>
+                        &nbsp;&nbsp;<span class="cv">useFrame</span>: <span class="cm">vi</span>.<span class="cm">fn</span>(),<br>
+                        &nbsp;&nbsp;<span class="cv">useThree</span>: <span class="cm">vi</span>.<span class="cm">fn</span>(() =&gt; ({<br>
+                        &nbsp;&nbsp;&nbsp;&nbsp;<span class="cv">camera</span>: {}, <span class="cv">gl</span>: { <span class="cv">domElement</span>: <span class="cv">mock</span> }<br>
+                        &nbsp;&nbsp;})),<br>
+                        }));<br>
+                        <br>
+                        <span class="cc">// Replace EVERY drei component</span><br>
+                        <span class="cm">vi</span>.<span class="cm">mock</span>(<span class="cs">'@react-three/drei'</span>, () =&gt; ({<br>
+                        &nbsp;&nbsp;<span class="cv">Sphere</span>: (<span class="cv">p</span>) =&gt; &lt;<span class="ck">div</span> {...<span class="cv">p</span>} /&gt;,<br>
+                        &nbsp;&nbsp;<span class="cv">Cylinder</span>: (<span class="cv">p</span>) =&gt; &lt;<span class="ck">div</span> {...<span class="cv">p</span>} /&gt;,<br>
+                        &nbsp;&nbsp;<span class="cv">Cone</span>: (<span class="cv">p</span>) =&gt; &lt;<span class="ck">div</span> {...<span class="cv">p</span>} /&gt;,<br>
+                        &nbsp;&nbsp;<span class="cv">Box</span>: (<span class="cv">p</span>) =&gt; &lt;<span class="ck">div</span> {...<span class="cv">p</span>} /&gt;,<br>
+                        &nbsp;&nbsp;<span class="cv">Plane</span>: (<span class="cv">p</span>) =&gt; &lt;<span class="ck">div</span> {...<span class="cv">p</span>} /&gt;,<br>
+                        &nbsp;&nbsp;<span class="cv">OrbitControls</span>: () =&gt; &lt;<span class="ck">div</span> /&gt;,<br>
+                        &nbsp;&nbsp;<span class="cv">Stars</span>: () =&gt; &lt;<span class="ck">div</span> /&gt;,<br>
+                        }));
+                    </div>
+                </div>
+                <div>
+                    <h3 style="margin-bottom: 12px;">What you actually test</h3>
+                    <div class="grid-2 animate-stagger" style="gap: 12px;">
+                        <div class="card danger" style="padding: 16px;">
+                            <div class="card-title" style="font-size: 14px;">No Real Types</div>
+                            <div class="card-body"><code>scale</code> is a string <code>"1.8"</code>, not <code>THREE.Vector3</code>.</div>
+                        </div>
+                        <div class="card danger" style="padding: 16px;">
+                            <div class="card-title" style="font-size: 14px;">No Scene Graph</div>
+                            <div class="card-body"><code>fireEvent.click()</code> on a <code>&lt;div&gt;</code>, not a mesh.</div>
+                        </div>
+                        <div class="card danger" style="padding: 16px;">
+                            <div class="card-title" style="font-size: 14px;">No Materials</div>
+                            <div class="card-body">Colors are DOM attributes, not <code>THREE.Color</code>.</div>
+                        </div>
+                        <div class="card danger" style="padding: 16px;">
+                            <div class="card-title" style="font-size: 14px;">No Positions</div>
+                            <div class="card-body">Can't verify <code>position</code>, <code>rotation</code>, <code>scale</code>.</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- SLIDE 4: Why Not Snapshot Testing? -->
+    <!-- ============================================================ -->
+    <div class="slide">
+        <div class="slide-content">
+            <h2>Why Not <span class="warning">Snapshot Testing</span>?</h2>
+            <p style="margin-top: 4px;">Snapshots capture structure but miss everything that matters in 3D.</p>
+
+            <div class="grid-3 animate-stagger" style="margin-top: 20px;">
+                <div class="card warning">
+                    <span class="card-icon">&#x1f4f8;</span>
+                    <div class="card-title">Brittle by Nature</div>
+                    <div class="card-body">Any prop change &mdash; a position tweak, a color update, a new child &mdash; breaks the snapshot. You end up blindly updating snapshots instead of verifying behavior.</div>
+                </div>
+                <div class="card warning">
+                    <span class="card-icon">&#x1f648;</span>
+                    <div class="card-title">No Behavioral Testing</div>
+                    <div class="card-body">A snapshot can't tell you the mushroom scales to 1.8x on click, the rabbit drags on XZ, or the cat cycles through 5 colors. It only captures one frozen frame.</div>
+                </div>
+                <div class="card warning">
+                    <span class="card-icon">&#x1f4da;</span>
+                    <div class="card-title">Noise, Not Signal</div>
+                    <div class="card-body">A scene graph snapshot is hundreds of lines of serialized objects. Reviewing diffs is painful &mdash; you can't tell if a change is intentional or a regression.</div>
+                </div>
+            </div>
+
+            <div class="compare-row animate-stagger" style="margin-top: 20px;">
+                <div>
+                    <div class="compare-label meh">Snapshot</div>
+                    <div class="code-block compact">
+                        expect(<span class="cv">tree</span>).<span class="cm">toMatchSnapshot</span>();<br>
+                        <span class="cc">// "does the tree look the same?"</span><br>
+                        <span class="cc">// doesn't answer: does it WORK?</span>
+                    </div>
+                </div>
+                <div>
+                    <div class="compare-label good">Behavioral assertion</div>
+                    <div class="code-block compact">
+                        <span class="ck">await</span> <span class="cv">r</span>.<span class="cm">fireEvent</span>(<span class="cv">mushroom</span>, <span class="cs">'onClick'</span>);<br>
+                        expect(<span class="cv">scaleGroup</span>.<span class="cv">instance</span>.<span class="cv">scale</span>.<span class="cv">x</span>)<br>
+                        &nbsp;&nbsp;.<span class="cm">toBeCloseTo</span>(<span class="cn">1.8</span>);<br>
+                        <span class="cc">// answers: does clicking grow it?</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- SLIDE 5: The Solution -->
+    <!-- ============================================================ -->
+    <div class="slide">
+        <div class="slide-content">
+            <span class="section-tag">The Solution</span>
+            <h2><span class="gradient">@react-three/test-renderer</span></h2>
+            <p style="max-width: 750px;">An experimental React renderer using <code>@react-three/fiber</code> under the hood to expose the <strong>scene graph</strong> wrapped in test instances &mdash; no WebGL, no browser needed.</p>
+
+            <div class="grid-3 animate-stagger" style="margin-top: 20px;">
+                <div class="card highlight">
+                    <div class="card-title" style="color: var(--color-primary);">create()</div>
+                    <div class="code-block compact" style="margin-top: 8px;">
+                        <span class="ck">const</span> <span class="cv">r</span> = <span class="ck">await</span><br>
+                        &nbsp;&nbsp;<span class="ct">ReactThreeTestRenderer</span><br>
+                        &nbsp;&nbsp;&nbsp;&nbsp;.<span class="cm">create</span>(&lt;<span class="ct">Scene</span> /&gt;);
+                    </div>
+                    <div class="card-body" style="margin-top: 8px;">Renders your R3F component into a real Three.js scene graph. No Canvas mock. No DOM. Uses the same reconciler as production.</div>
+                </div>
+                <div class="card highlight">
+                    <div class="card-title" style="color: var(--color-primary);">scene &amp; findByProps</div>
+                    <div class="code-block compact" style="margin-top: 8px;">
+                        <span class="cv">r</span>.<span class="cv">scene</span>.<span class="cm">findByProps</span>({<br>
+                        &nbsp;&nbsp;<span class="cs">'data-testid'</span>: <span class="cs">'cat-body'</span><br>
+                        });
+                    </div>
+                    <div class="card-body" style="margin-top: 8px;">Traverse the actual scene graph. Access real <code>THREE.Mesh</code>, <code>THREE.Light</code>, <code>THREE.Group</code> instances and all their properties.</div>
+                </div>
+                <div class="card highlight">
+                    <div class="card-title" style="color: var(--color-primary);">fireEvent()</div>
+                    <div class="code-block compact" style="margin-top: 8px;">
+                        <span class="ck">await</span> <span class="cv">r</span>.<span class="cm">fireEvent</span>(<span class="cv">node</span>,<br>
+                        &nbsp;&nbsp;<span class="cs">'onPointerDown'</span>,<br>
+                        &nbsp;&nbsp;{ <span class="cv">point</span>: <span class="ck">new</span> <span class="ct">Vector3</span>() }<br>
+                        );
+                    </div>
+                    <div class="card-body" style="margin-top: 8px;">Fire events on real 3D objects with real <code>THREE.Vector3</code> event data. Test click, drag, hover &mdash; the same events your scene handles.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- SLIDE 6: Real Examples -->
+    <!-- ============================================================ -->
+    <div class="slide">
+        <div class="slide-content">
+            <h2>Real Tests, <span class="success">Real Assertions</span></h2>
+            <div class="slide-content animate-stagger" style="gap: 16px; margin-top: 4px;">
+                <div style="width: 100%;">
+                    <h3 style="margin-bottom: 8px;">Material Colors &mdash; CatInteractivity.test.tsx</h3>
+                    <div class="compare-row">
+                        <div>
+                            <div class="compare-label bad">Mock (DOM attributes)</div>
+                            <div class="code-block compact">
+                                <span class="ck">const</span> <span class="cv">getBodyColor</span> = () =&gt;<br>
+                                &nbsp;&nbsp;<span class="cv">catBody</span>.<span class="cm">querySelector</span>(<span class="cs">'[color]'</span>)<br>
+                                &nbsp;&nbsp;&nbsp;&nbsp;?.<span class="cm">getAttribute</span>(<span class="cs">'color'</span>);<br>
+                                expect(getBodyColor()).<span class="cm">toBe</span>(<span class="cs">'#f4a460'</span>);<br>
+                                <span class="cc">// querying the DOM for a string</span>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="compare-label good">Test Renderer (real THREE.Color)</div>
+                            <div class="code-block compact">
+                                <span class="ck">const</span> <span class="cv">color</span> = (<span class="cv">node</span>.<span class="cv">instance</span>.<span class="cv">material</span><br>
+                                &nbsp;&nbsp;<span class="ck">as</span> <span class="ct">MeshStandardMaterial</span>).<span class="cv">color</span>;<br>
+                                <span class="cm">expectColorEquals</span>(<span class="cv">color</span>, <span class="cs">'#f4a460'</span>);<br>
+                                <span class="cc">// actual.getHex() === expected.getHex()</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div style="width: 100%;">
+                    <h3 style="margin-bottom: 8px;">Drag Interaction &mdash; RabbitDrag.test.tsx</h3>
+                    <div class="compare-row">
+                        <div>
+                            <div class="compare-label bad">Mock (can't verify movement)</div>
+                            <div class="code-block compact">
+                                <span class="cm">fireEvent</span>.<span class="cm">pointerDown</span>(<span class="cv">rabbit</span>);<br>
+                                <span class="cm">fireEvent</span>.<span class="cm">pointerUp</span>(<span class="cv">dragPlane</span>);<br>
+                                expect(<span class="cv">rabbit</span>).<span class="cm">toBeInTheDocument</span>();<br>
+                                <span class="cc">// div still exists... and? &#x1f937;</span>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="compare-label good">Test Renderer (real positions)</div>
+                            <div class="code-block compact">
+                                <span class="ck">await</span> <span class="cv">r</span>.<span class="cm">fireEvent</span>(<span class="cv">rabbit</span>, <span class="cs">'onPointerDown'</span>,<br>
+                                &nbsp;&nbsp;{ <span class="cv">point</span>: <span class="ck">new</span> <span class="ct">Vector3</span>(<span class="cn">0</span>, <span class="cn">0</span>, <span class="cn">0</span>) });<br>
+                                <span class="ck">await</span> <span class="cv">r</span>.<span class="cm">fireEvent</span>(<span class="cv">plane</span>, <span class="cs">'onPointerMove'</span>,<br>
+                                &nbsp;&nbsp;{ <span class="cv">point</span>: <span class="ck">new</span> <span class="ct">Vector3</span>(<span class="cn">2</span>, <span class="cn">0</span>, <span class="cn">3</span>) });<br>
+                                expect(<span class="cv">rabbit</span>.<span class="cv">instance</span>.<span class="cv">position</span>.<span class="cv">x</span>)<br>
+                                &nbsp;&nbsp;.<span class="cm">toBeCloseTo</span>(<span class="cn">2</span>);&nbsp;<span class="cc">// real movement</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- SLIDE 7: Key Features -->
+    <!-- ============================================================ -->
+    <div class="slide">
+        <div class="slide-content">
+            <h2>What You <span class="success">Get</span></h2>
+            <div class="grid-3x2 animate-stagger" style="margin-top: 20px;">
+                <div class="card success">
+                    <span class="card-icon">&#x2705;</span>
+                    <div class="card-title">Zero Mocks</div>
+                    <div class="card-body">No <code>vi.mock()</code> for fiber or drei. Components render as real Three.js objects in a real scene. Same reconciler as production.</div>
+                </div>
+                <div class="card success">
+                    <span class="card-icon">&#x1f9ca;</span>
+                    <div class="card-title">Instance Access</div>
+                    <div class="card-body"><code>testInstance.instance</code> gives the raw <code>THREE.Mesh</code>, <code>THREE.Light</code>, <code>THREE.Group</code> &mdash; inspect any property directly.</div>
+                </div>
+                <div class="card success">
+                    <span class="card-icon">&#x1f333;</span>
+                    <div class="card-title">Scene Traversal</div>
+                    <div class="card-body"><code>findByProps</code>, <code>findAllByProps</code>, <code>parent</code>, <code>children</code>, <code>allChildren</code> &mdash; navigate the full scene graph like a tree.</div>
+                </div>
+                <div class="card success">
+                    <span class="card-icon">&#x1f5b1;&#xfe0f;</span>
+                    <div class="card-title">Real Events</div>
+                    <div class="card-body"><code>fireEvent</code> with <code>THREE.Vector3</code> points. Test drag, click, hover on actual 3D objects with realistic event data.</div>
+                </div>
+                <div class="card success">
+                    <span class="card-icon">&#x23f1;&#xfe0f;</span>
+                    <div class="card-title">Frame Control</div>
+                    <div class="card-body"><code>advanceFrames(n, delta)</code> steps the render loop. Test <code>useFrame</code> animations deterministically, frame by frame.</div>
+                </div>
+                <div class="card success">
+                    <span class="card-icon">&#x1f6ab;</span>
+                    <div class="card-title">No WebGL Required</div>
+                    <div class="card-body">Runs in Node.js without a browser or GPU. Fast CI, no headless Chrome, no canvas polyfills. Pure scene graph testing.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- SLIDE 8: CTA -->
+    <!-- ============================================================ -->
+    <div class="slide">
+        <div class="slide-content animate-fade-up">
+            <h2>Drop the Mocks.<br><span class="success">Test the Scene Graph.</span></h2>
+            <div class="cta-command animate-pulse" style="margin-top: 24px;">
+                npm install @react-three/test-renderer
+            </div>
+            <ul class="cta-points" style="margin-top: 24px;">
+                <li>One dependency &mdash; works with Vitest and Jest out of the box</li>
+                <li>No WebGL, no browser &mdash; runs in Node, fast in CI</li>
+                <li>Test what users experience: positions, colors, interactions &mdash; not DOM attributes</li>
+                <li>Snapshots tell you something changed. Assertions tell you if it still <em>works</em>.</li>
+            </ul>
+            <p class="cta-tagline" style="margin-top: 24px;">Refactor one test file today. You'll never go back.</p>
+        </div>
+    </div>
+
+</div>
+
+<div class="nav-controls">
+    <button class="nav-btn" onclick="prevSlide()">&#8592;</button>
+    <span class="slide-counter"><span id="current">1</span> / <span id="total">8</span></span>
+    <button class="nav-btn" onclick="nextSlide()">&#8594;</button>
+</div>
+
+<script>
+    let current = 1;
+    const total = document.querySelectorAll('.slide').length;
+    document.getElementById('total').textContent = total;
+
+    function showSlide(n) {
+        if (n < 1) n = 1;
+        if (n > total) n = total;
+        current = n;
+        document.querySelectorAll('.slide').forEach((s, i) => {
+            s.classList.toggle('active', i === n - 1);
+        });
+        document.getElementById('current').textContent = n;
+        document.getElementById('progressBar').style.width = (n / total * 100) + '%';
+    }
+
+    function nextSlide() { showSlide(current + 1); }
+    function prevSlide() { showSlide(current - 1); }
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); nextSlide(); }
+        if (e.key === 'ArrowLeft') { e.preventDefault(); prevSlide(); }
+    });
+
+    document.addEventListener('click', (e) => {
+        if (!e.target.closest('.nav-controls')) nextSlide();
+    });
+
+    let touchStartX = 0;
+    document.addEventListener('touchstart', (e) => { touchStartX = e.touches[0].clientX; });
+    document.addEventListener('touchend', (e) => {
+        const diff = e.changedTouches[0].clientX - touchStartX;
+        if (Math.abs(diff) > 50) { diff < 0 ? nextSlide() : prevSlide(); }
+    });
+
+    showSlide(1);
+</script>
+</body>
+</html>
